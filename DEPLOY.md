@@ -1,7 +1,6 @@
-# Deploy plan (prepared, NOT executed)
+# Deploy plan (EXECUTED 2026-12-17)
 
-Status: prepared 2026-12-17. No public repo created, nothing pushed, no site deployed.
-Publication needs Mr. Rush explicit approval first (hard gate). Zero spend: GitHub Pages on a public repo is free.
+Status: executed 2026-12-17 after Mr. Rush explicit approval. Public repo https://github.com/kangaroo97/refusal-ledger, live https://kangaroo97.github.io/refusal-ledger/ verified HTTP 200, Pages build status built. Zero spend: GitHub Pages on a public repo is free.
 
 ## What is ready
 
