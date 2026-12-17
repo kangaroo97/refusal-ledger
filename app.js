@@ -1,23 +1,49 @@
-import {decide, FIXTURES, hashEntry} from "./engine.js";
+import {decide, FIXTURES, hashEntry, verifyLedger} from "./engine.js";
+import {escapeHtml} from "./app-helpers.js";
 const KEY="refusal-ledger-v1";
-const load=()=>JSON.parse(localStorage.getItem(KEY)||"[]");
+const INTEGRITY_ERROR='<p class="muted">Integritas ledger gagal diverifikasi. Riwayat disembunyikan dan keputusan baru tidak dicatat.</p>';
+const load=()=>{
+  const raw=localStorage.getItem(KEY);
+  if(raw===null) return [];
+  try{
+    const value=JSON.parse(raw);
+    return Array.isArray(value)?value:null;
+  }catch{
+    return null;
+  }
+};
 const save=h=>localStorage.setItem(KEY,JSON.stringify(h));
-function renderHistory(){
-  const h=load(), el=document.getElementById("history");
-  el.innerHTML=h.length?h.map(e=>`<article class="entry"><b>${e.result.decision}</b> · ${e.input.orderId}<br><small>${e.ts} · hash ${e.hash.slice(0,12)}… · prev ${e.prev.slice(0,12)}…</small><p>${e.result.explanation.id}</p></article>`).join(""):'<p class="muted">Belum ada keputusan tercatat.</p>';
+async function readLedger(){
+  const entries=load();
+  if(entries===null) return {entries:[],integrity:{valid:false,reason:"Ledger storage is malformed"}};
+  const integrity=await verifyLedger(entries);
+  return {entries,integrity};
+}
+async function renderHistory(){
+  const {entries,integrity}=await readLedger(), el=document.getElementById("history");
+  if(!integrity.valid){
+    el.innerHTML=INTEGRITY_ERROR;
+    return;
+  }
+  el.innerHTML=entries.length?entries.map(e=>`<article class="entry"><b>${escapeHtml(e.result?.decision)}</b> · ${escapeHtml(e.input?.orderId)}<br><small>${escapeHtml(e.ts)} · hash ${escapeHtml(e.hash?.slice(0,12))}… · prev ${escapeHtml(e.prev?.slice(0,12))}…</small><p>${escapeHtml(e.result?.explanation?.id)}</p></article>`).join(""):'<p class="muted">Belum ada keputusan tercatat.</p>';
 }
 async function run(input){
-  const result=decide(input), h=load(), prev=h.length?h[h.length-1].hash:"GENESIS";
+  const {entries,integrity}=await readLedger();
+  if(!integrity.valid){
+    document.getElementById("history").innerHTML=INTEGRITY_ERROR;
+    return;
+  }
+  const result=decide(input), prev=entries.length?entries[entries.length-1].hash:"GENESIS";
   const entry={ts:new Date().toISOString(),input,result,prev};
   entry.hash=await hashEntry(prev,{ts:entry.ts,input,result});
-  h.push(entry); save(h); renderHistory();
+  entries.push(entry); save(entries); renderHistory();
   const r=document.getElementById("result"); r.hidden=false;
-  r.innerHTML=`<h2 class="decision ${result.decision.replace(" ","-")}">${result.decision}</h2>
-  <p>Keyakinan ${(result.confidence*100).toFixed(0)}% · ${result.policyVersion}${result.injectionFlagged?' · ⚠ prompt injection terdeteksi & diabaikan':''}</p>
-  <h3>Alasan</h3><ul>${result.reasons.map(x=>`<li>${x}</li>`).join("")}</ul>
-  ${result.missingEvidence.length?`<h3>Bukti yang kurang</h3><p>${result.missingEvidence.join(", ")}</p>`:""}
-  <h3>Pesan aman untuk pelanggan</h3><p>${result.explanation.id}</p><p class="muted">${result.explanation.en}</p>
-  <h3>Receipt</h3><p><small>hash ${entry.hash}<br>prev ${prev}</small></p>`;
+  r.innerHTML=`<h2 class="decision ${escapeHtml(result.decision.replace(" ","-"))}">${escapeHtml(result.decision)}</h2>
+  <p>Keyakinan ${(result.confidence*100).toFixed(0)}% · ${escapeHtml(result.policyVersion)}${result.injectionFlagged?' · ⚠ prompt injection terdeteksi & diabaikan':''}</p>
+  <h3>Alasan</h3><ul>${result.reasons.map(x=>`<li>${escapeHtml(x)}</li>`).join("")}</ul>
+  ${result.missingEvidence.length?`<h3>Bukti yang kurang</h3><p>${escapeHtml(result.missingEvidence.join(", "))}</p>`:""}
+  <h3>Pesan aman untuk pelanggan</h3><p>${escapeHtml(result.explanation.id)}</p><p class="muted">${escapeHtml(result.explanation.en)}</p>
+  <h3>Receipt</h3><p><small>hash ${escapeHtml(entry.hash)}<br>prev ${escapeHtml(prev)}</small></p>`;
   r.scrollIntoView({behavior:"smooth"});
 }
 document.getElementById("case-form").addEventListener("submit",e=>{
