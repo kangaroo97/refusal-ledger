@@ -1,0 +1,19 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Refusal Ledger</title><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css"></head>
+<body><header><h1>Refusal Ledger</h1><p>Keputusan sengketa berbasis bukti untuk penjual UMKM. Setiap keputusan tercatat, tidak bisa diubah diam-diam.</p></header>
+<main>
+<section class="card"><h2>Kasus baru</h2><form id="case-form">
+<label>ID Pesanan<input name="orderId" required value="ORD-001"></label>
+<label>Hari sejak pengiriman<input name="days" type="number" min="0" value="2" required></label>
+<label>Jenis klaim<select name="claimType"><option value="damaged">Barang rusak</option><option value="wrong-item">Salah barang</option><option value="not-received">Tidak diterima</option><option value="change-of-mind">Berubah pikiran</option></select></label>
+<fieldset><legend>Bukti</legend>
+<label class="check"><input type="checkbox" name="photo" checked> Foto kerusakan</label>
+<label class="check"><input type="checkbox" name="video"> Video</label>
+<label class="check"><input type="checkbox" name="unboxing"> Video unboxing</label>
+<label class="check"><input type="checkbox" name="deliveryProof" checked> Bukti pengiriman valid</label></fieldset>
+<label>Pesan pelanggan<textarea name="message" rows="3">Barang retak, foto terlampir.</textarea></label>
+<button type="submit">Analisis bukti &amp; putuskan</button></form>
+<div class="fixtures"><span>Contoh:</span><button data-fixture="0">Bukti lengkap</button><button data-fixture="1">Bukti kurang</button><button data-fixture="2">Lewat batas</button><button data-fixture="3">Prompt injection</button></div>
+</section>
+<section class="card" id="result" hidden></section>
+<section class="card"><h2>Ledger keputusan (append-only)</h2><div id="history"><p class="muted">Belum ada keputusan tercatat.</p></div></section>
+</main><script type="module" src="app.js"></script></body></html>
