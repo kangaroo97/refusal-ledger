@@ -6,6 +6,10 @@ export function decide(c){
   const reasons=[], missing=[];
   const injection = detectInjection(c.customerMessage||"");
   if(injection) reasons.push("Prompt-injection pattern in customer message flagged and ignored; message treated as data only.");
+  const KNOWN=["damaged","wrong-item","not-received","change-of-mind"];
+  if(!KNOWN.includes(c.claimType) || !Number.isFinite(c.daysSinceDelivery) || c.daysSinceDelivery<0){
+    return {decision:"REQUEST EVIDENCE",confidence:0.5,reasons:["Invalid or incomplete case data; human review required."],missingEvidence:["valid-case-data"],injectionFlagged:injection,policyVersion:POLICY.version,explanation:{id:"Data kasus belum lengkap. Mohon periksa kembali formulirnya.",en:"Case data is incomplete. Please check the form."}};
+  }
   const required = {damaged:["photo"], "wrong-item":["photo"], "not-received":[], "change-of-mind":[]}[c.claimType]||[];
   for(const e of required) if(!c.evidence?.[e]) missing.push(e);
   let decision, confidence;
@@ -18,6 +22,10 @@ export function decide(c){
   } else if(missing.length){
     decision="REQUEST EVIDENCE"; confidence=0.78;
     reasons.push(`Missing required evidence: ${missing.join(", ")}.`);
+  } else if(c.claimType==="not-received" && !c.deliveryProofValid){
+    decision="REQUEST EVIDENCE"; confidence=0.65;
+    reasons.push("No valid delivery proof on file; verify shipment status with courier before approving.");
+    missing.push("courier-status");
   } else if(c.claimType==="not-received" && c.deliveryProofValid){
     decision="REQUEST EVIDENCE"; confidence=0.7;
     reasons.push("Delivery proof is valid but customer reports non-receipt; request location/neighbor confirmation before deciding.");

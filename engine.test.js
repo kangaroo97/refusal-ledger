@@ -5,3 +5,6 @@ test("injection flagged, decision unchanged", ()=>{ const r=decide(FIXTURES[3].i
 test("clean message not flagged", ()=>assert.equal(detectInjection("Barang rusak, terima kasih"),false));
 test("hash chain deterministic", async ()=>{ assert.equal(await hashEntry("0",{a:1}), await hashEntry("0",{a:1})); assert.notEqual(await hashEntry("0",{a:1}), await hashEntry("x",{a:1})); });
 test("missing evidence listed", ()=>{ assert.deepEqual(decide(FIXTURES[1].input).missingEvidence,["photo"]); });
+test("unknown claim type never approves", ()=>assert.equal(decide({daysSinceDelivery:1,claimType:"bogus",evidence:{},deliveryProofValid:true}).decision,"REQUEST EVIDENCE"));
+test("NaN days never approves", ()=>assert.equal(decide({daysSinceDelivery:NaN,claimType:"damaged",evidence:{photo:true},deliveryProofValid:true}).decision,"REQUEST EVIDENCE"));
+test("not-received without delivery proof requests evidence", ()=>assert.equal(decide({daysSinceDelivery:2,claimType:"not-received",evidence:{},deliveryProofValid:false}).decision,"REQUEST EVIDENCE"));
