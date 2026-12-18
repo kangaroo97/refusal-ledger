@@ -1,7 +1,7 @@
 # Nexus evidence note (submission support, keep private copy redacted)
 
 Project: Refusal Ledger, Fireworks Ultra-fast Buildathon, Indie track, solo.
-Build window: 14 to 20 Dec 2026. Internal submit target: 21 Dec 2026 12:00 WIB.
+Build window: 14 to 20 Dec 2026. Official deadline: 21 Dec 2026 11:59 WIB. Internal submit target: 20 Dec 2026 night, earlier if the final report is ready.
 
 ## How Nexus was used
 
@@ -15,11 +15,12 @@ Build window: 14 to 20 Dec 2026. Internal submit target: 21 Dec 2026 12:00 WIB.
 - 2026-12-17: Nexus Auto review of engine.js (model glm-5p3, see REVIEW.md) found real holes: past-window approval fall-through, unknown claim type approval, weak fallback hash, non-canonical hashing. Fixes and regression tests followed from that review.
 - 2026-12-17 evening: Codex via Nexus adversarial hardening pass. Nexus Auto routed to glm-5p3. Session usage reported by `nexus codex usage`: 16 requests, 59,675 input plus output tokens excluding cache reads, meter value $0.2049 during the free Pro period (not a charge; billing history showed $0.00). Result: 23 adversarial tests added, 48 tests passing, fail-closed validation, XSS escaping, canonical SHA-256 hashing, ledger tamper verification.
 
-## Evidence still to capture before submission
+## Evidence status
 
-- Private redacted Nexus dashboard screenshot: models used, usage/spend during build window, estimated savings.
-- Short note in submission connecting Nexus activity to this project (this file is the draft source).
-- Demo video segment showing a specific Nexus use (for example the review findings in REVIEW.md and the tests they produced), with human-voice narration.
+- Demo video published 2026-12-18, human-voice narration, 1920x1080, 66 seconds: https://youtu.be/8t9LzCtxTSk . The closing segment names the specific Nexus use ("Built with Codex through Fireworks Nexus") over the 48-test result that the Nexus review and hardening produced.
+- Test suite has since grown to 50 tests (seed-ledger determinism and tamper-copy verification added 2026-12-18). The video's "48 tests" line refers to the suite at recording time and remains accurate for that cut.
+- Still to capture before submission: private redacted Nexus dashboard screenshot showing models used, usage/spend during the build window, and estimated savings. This is the one remaining evidence item.
+- Submission note draft: Nexus Auto (open weights) routed through Codex was used for adversarial review and test expansion of the decision engine. Its review found approval fall-through holes (past-window and unknown claim type), weak fallback hashing, and non-canonical hashing; each finding became a fix plus a regression test. Dated usage and models are listed above.
 
 ## Rules respected
 

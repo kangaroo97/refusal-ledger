@@ -214,3 +214,20 @@ test("non-array ledger fails verification",async()=>{
 test("HTML helper escapes user-controlled markup",()=>{
   assert.equal(escapeHtml('<script>"x"&\'</script>'),"&lt;script&gt;&quot;x&quot;&amp;&#39;&lt;/script&gt;");
 });
+
+import {buildSeedLedger} from "./engine.js";
+test("seed ledger is deterministic and verifies", async()=>{
+  const a=await buildSeedLedger(), b=await buildSeedLedger();
+  assert.deepEqual(a,b);
+  assert.equal(a.length,3);
+  assert.deepEqual(await verifyLedger(a),{valid:true});
+});
+test("tampering a copy of the seed ledger fails verification", async()=>{
+  const entries=await buildSeedLedger();
+  const copy=JSON.parse(JSON.stringify(entries));
+  copy[0].result.decision="DECLINE";
+  const check=await verifyLedger(copy);
+  assert.equal(check.valid,false);
+  assert.match(check.reason,/hash mismatch/);
+  assert.deepEqual(await verifyLedger(entries),{valid:true});
+});

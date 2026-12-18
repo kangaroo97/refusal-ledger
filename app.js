@@ -1,4 +1,4 @@
-import {decide, FIXTURES, hashEntry, verifyLedger} from "./engine.js";
+import {decide, FIXTURES, hashEntry, verifyLedger, buildSeedLedger} from "./engine.js";
 import {escapeHtml} from "./app-helpers.js";
 const KEY="refusal-ledger-v1";
 const INTEGRITY_ERROR='<p class="muted">Integritas ledger gagal diverifikasi. Riwayat disembunyikan dan keputusan baru tidak dicatat.</p>';
@@ -53,5 +53,25 @@ document.getElementById("case-form").addEventListener("submit",e=>{
     deliveryProofValid:!!f.get("deliveryProof"),customerMessage:f.get("message")});
 });
 document.querySelectorAll("[data-fixture]").forEach(b=>b.addEventListener("click",()=>run(FIXTURES[+b.dataset.fixture].input)));
+const ledgerStatus=document.getElementById("ledger-status");
+document.getElementById("seed-ledger").addEventListener("click",async()=>{
+  const {entries,integrity}=await readLedger();
+  if(!integrity.valid){ledgerStatus.textContent="Ledger saat ini tidak valid; contoh tidak dimuat.";return;}
+  if(entries.length){ledgerStatus.textContent="Ledger sudah berisi data; contoh hanya dimuat saat kosong.";return;}
+  save(await buildSeedLedger()); await renderHistory();
+  ledgerStatus.textContent="Contoh ledger dimuat: 3 keputusan dengan hash berantai.";
+});
+document.getElementById("verify-ledger").addEventListener("click",async()=>{
+  const {entries,integrity}=await readLedger();
+  ledgerStatus.textContent=integrity.valid?`Verifikasi lulus: ${entries.length} entri, rantai hash utuh.`:`Verifikasi gagal: ${integrity.reason}`;
+});
+document.getElementById("tamper-demo").addEventListener("click",async()=>{
+  const {entries,integrity}=await readLedger();
+  if(!integrity.valid||!entries.length){ledgerStatus.textContent="Muat contoh ledger dulu untuk demo ini.";return;}
+  const copy=JSON.parse(JSON.stringify(entries));
+  copy[0].result.decision=copy[0].result.decision==="APPROVE"?"DECLINE":"APPROVE";
+  const check=await verifyLedger(copy);
+  ledgerStatus.textContent=check.valid?"Demo gagal: salinan yang diubah masih lulus.":`Demo berhasil: salinan yang diubah ditolak (${check.reason}). Ledger asli tidak disentuh.`;
+});
 renderHistory();
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});

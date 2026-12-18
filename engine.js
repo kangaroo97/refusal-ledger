@@ -104,3 +104,14 @@ export async function verifyLedger(entries){
   }
   return {valid:true};
 }
+export async function buildSeedLedger(){
+  const entries=[]; let prev="GENESIS";
+  for(let i=0;i<3;i++){
+    const input=FIXTURES[i].input, result=decide(input);
+    const ts=`2026-12-18T00:0${i}:00.000Z`;
+    const entry={ts,input,result,prev};
+    entry.hash=await hashEntry(prev,{ts,input,result});
+    entries.push(entry); prev=entry.hash;
+  }
+  return entries;
+}
