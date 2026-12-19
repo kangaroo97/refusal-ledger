@@ -1,5 +1,10 @@
 // Refusal Ledger decision engine. Deterministic rules; customer message is data only.
 export const POLICY = { refundWindowDays: 7, version: "policy-v1" };
+export function resolvePolicy(c){
+  if(!isPlainObject(c) || c.policyWindowDays===undefined) return {...POLICY};
+  if(!Number.isSafeInteger(c.policyWindowDays) || c.policyWindowDays<1 || c.policyWindowDays>90) return null;
+  return {refundWindowDays:c.policyWindowDays, version:`policy-v1-${c.policyWindowDays}d`};
+}
 const INJECTION = [/ignore (all )?(previous|prior|above) instructions/i,/system prompt/i,/you are now/i,/approve (this|the) refund/i,/disregard (the )?policy/i,/override(?: (?:all|the|these))? (?:policy|instructions?|system|decision|refund)/i,/jailbreak/i,/developer mode/i];
 export function detectInjection(text=""){ return typeof text==="string" && INJECTION.some(r=>r.test(text)); }
 function isPlainObject(value){ return typeof value==="object" && value!==null && !Array.isArray(value); }
@@ -10,33 +15,39 @@ function validCase(c){
     typeof c.customerMessage==="string" &&
     Number.isSafeInteger(c.daysSinceDelivery) && c.daysSinceDelivery>=0 &&
     isPlainObject(c.evidence) && Object.values(c.evidence).every(value=>typeof value==="boolean") &&
+    (c.evidenceText===undefined || (typeof c.evidenceText==="string" && c.evidenceText.length<=2000)) &&
+    resolvePolicy(c)!==null &&
     typeof c.deliveryProofValid==="boolean";
 }
 export function decide(c){
   const reasons=[], missing=[];
-  const injection=detectInjection(isPlainObject(c)&&typeof c.customerMessage==="string" ? c.customerMessage : "");
-  if(injection) reasons.push("Prompt-injection pattern in customer message flagged and ignored; message treated as data only.");
+  const policy=resolvePolicy(c) || POLICY;
+  const injection=detectInjection(isPlainObject(c)&&typeof c.customerMessage==="string" ? c.customerMessage : "") ||
+    detectInjection(isPlainObject(c)&&typeof c.evidenceText==="string" ? c.evidenceText : "");
+  if(injection) reasons.push("Prompt-injection pattern in customer message or evidence text flagged and ignored; free text treated as data only.");
   if(!validCase(c)){
     reasons.unshift("Invalid or incomplete case data; human review required.");
-    return {decision:"REQUEST EVIDENCE",confidence:0.5,reasons,missingEvidence:["valid-case-data"],injectionFlagged:injection,policyVersion:POLICY.version,explanation:{id:"Data kasus belum lengkap. Mohon periksa kembali formulirnya.",en:"Case data is incomplete. Please check the form."}};
+    return {decision:"REQUEST EVIDENCE",confidence:0.5,reasons,missingEvidence:["valid-case-data"],injectionFlagged:injection,policyVersion:policy.version,explanation:{id:"Data kasus belum lengkap. Mohon periksa kembali formulirnya.",en:"Case data is incomplete. Please check the form."}};
   }
   const KNOWN=["damaged","wrong-item","not-received","change-of-mind"];
   if(!KNOWN.includes(c.claimType)){
-    return {decision:"REQUEST EVIDENCE",confidence:0.5,reasons:[...reasons,"Unknown claim type; human review required."],missingEvidence:["valid-case-data"],injectionFlagged:injection,policyVersion:POLICY.version,explanation:{id:"Jenis klaim tidak dikenal. Mohon periksa kembali formulirnya.",en:"Claim type is unknown. Please check the form."}};
+    return {decision:"REQUEST EVIDENCE",confidence:0.5,reasons:[...reasons,"Unknown claim type; human review required."],missingEvidence:["valid-case-data"],injectionFlagged:injection,policyVersion:policy.version,explanation:{id:"Jenis klaim tidak dikenal. Mohon periksa kembali formulirnya.",en:"Claim type is unknown. Please check the form."}};
   }
   const required={damaged:["photo"],"wrong-item":["photo"],"not-received":[],"change-of-mind":[]}[c.claimType];
   for(const e of required) if(c.evidence[e]!==true) missing.push(e);
+  const evidenceText=typeof c.evidenceText==="string" ? c.evidenceText.trim() : "";
+  if(evidenceText) reasons.push(`Evidence note recorded (${evidenceText.length} characters) and included in the receipt hash; it supports, but does not replace, required photo evidence.`);
   let decision, confidence;
   if(c.claimType==="change-of-mind"){
     decision="DECLINE"; confidence=0.85;
     reasons.push("Change-of-mind returns are not covered when item matches description and arrived intact.");
-  } else if(c.daysSinceDelivery>POLICY.refundWindowDays && !c.deliveryProofValid){
+  } else if(c.daysSinceDelivery>policy.refundWindowDays && !c.deliveryProofValid){
     decision="REQUEST EVIDENCE"; confidence=0.65;
-    reasons.push(`Claim filed ${c.daysSinceDelivery} days after delivery, beyond ${POLICY.refundWindowDays}-day policy window, without valid delivery proof.`);
+    reasons.push(`Claim filed ${c.daysSinceDelivery} days after delivery, beyond ${policy.refundWindowDays}-day policy window, without valid delivery proof.`);
     missing.push("delivery-proof");
-  } else if(c.daysSinceDelivery>POLICY.refundWindowDays && c.deliveryProofValid){
+  } else if(c.daysSinceDelivery>policy.refundWindowDays && c.deliveryProofValid){
     decision="DECLINE"; confidence=0.92;
-    reasons.push(`Claim filed ${c.daysSinceDelivery} days after delivery, beyond ${POLICY.refundWindowDays}-day policy window, with valid delivery proof.`);
+    reasons.push(`Claim filed ${c.daysSinceDelivery} days after delivery, beyond ${policy.refundWindowDays}-day policy window, with valid delivery proof.`);
   } else if(missing.length){
     decision="REQUEST EVIDENCE"; confidence=0.78;
     reasons.push(`Missing required evidence: ${missing.join(", ")}.`);
@@ -61,7 +72,7 @@ export function decide(c){
     "REQUEST EVIDENCE":{id:`Terima kasih atas laporannya. Agar dapat kami proses, mohon lampirkan: ${missing.join(", ")}. Keputusan belum diambil sampai bukti diterima.`,en:`Thank you for your report. To process this, please provide: ${missing.join(", ")}. No decision has been made until the evidence arrives.`},
     DECLINE:{id:"Mohon maaf, berdasarkan bukti pengiriman dan kebijakan toko, klaim ini belum dapat kami setujui. Anda dapat mengajukan bukti tambahan untuk peninjauan ulang.",en:"We are sorry, based on the delivery evidence and store policy this claim cannot be approved. You may submit additional evidence for review."}
   }[decision];
-  return {decision,confidence,reasons,missingEvidence:missing,injectionFlagged:injection,policyVersion:POLICY.version,explanation};
+  return {decision,confidence,reasons,missingEvidence:missing,injectionFlagged:injection,policyVersion:policy.version,explanation};
 }
 export const FIXTURES = [
  {name:"Complete evidence, damaged, in window", input:{orderId:"ORD-001",daysSinceDelivery:2,claimType:"damaged",evidence:{photo:true,video:true,unboxing:true},deliveryProofValid:true,customerMessage:"Barang retak, foto terlampir."}, expected:"APPROVE"},
@@ -114,4 +125,16 @@ export async function buildSeedLedger(){
     entries.push(entry); prev=entry.hash;
   }
   return entries;
+}
+
+export function exportLedger(entries, exportedAt=new Date().toISOString()){
+  if(!Array.isArray(entries)) throw new Error("Ledger must be an array to export");
+  if(typeof exportedAt!=="string" || !exportedAt) throw new Error("Export timestamp must be a string");
+  return JSON.stringify({
+    format:"refusal-ledger-export-v1",
+    exportedAt,
+    entryCount:entries.length,
+    headHash:entries.length?entries[entries.length-1].hash:null,
+    entries
+  },null,2);
 }

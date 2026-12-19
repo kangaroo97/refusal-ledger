@@ -1,4 +1,4 @@
-import {decide, FIXTURES, hashEntry, verifyLedger, buildSeedLedger} from "./engine.js";
+import {decide, FIXTURES, hashEntry, verifyLedger, buildSeedLedger, exportLedger} from "./engine.js";
 import {escapeHtml} from "./app-helpers.js";
 const KEY="refusal-ledger-v1";
 const INTEGRITY_ERROR='<p class="muted">Integritas ledger gagal diverifikasi. Riwayat disembunyikan dan keputusan baru tidak dicatat.</p>';
@@ -42,6 +42,7 @@ async function run(input){
   <p>Keyakinan ${(result.confidence*100).toFixed(0)}% · ${escapeHtml(result.policyVersion)}${result.injectionFlagged?' · ⚠ prompt injection terdeteksi & diabaikan':''}</p>
   <h3>Alasan</h3><ul>${result.reasons.map(x=>`<li>${escapeHtml(x)}</li>`).join("")}</ul>
   ${result.missingEvidence.length?`<h3>Bukti yang kurang</h3><p>${escapeHtml(result.missingEvidence.join(", "))}</p>`:""}
+  ${input.evidenceText?`<h3>Bukti tertulis tercatat</h3><p>${escapeHtml(input.evidenceText)}</p>`:""}
   <h3>Pesan aman untuk pelanggan</h3><p>${escapeHtml(result.explanation.id)}</p><p class="muted">${escapeHtml(result.explanation.en)}</p>
   <h3>Receipt</h3><p><small>hash ${escapeHtml(entry.hash)}<br>prev ${escapeHtml(prev)}</small></p>`;
   r.scrollIntoView({behavior:"smooth"});
@@ -50,7 +51,8 @@ document.getElementById("case-form").addEventListener("submit",e=>{
   e.preventDefault(); const f=new FormData(e.target);
   run({orderId:f.get("orderId"),daysSinceDelivery:+f.get("days"),claimType:f.get("claimType"),
     evidence:{photo:!!f.get("photo"),video:!!f.get("video"),unboxing:!!f.get("unboxing")},
-    deliveryProofValid:!!f.get("deliveryProof"),customerMessage:f.get("message")});
+    deliveryProofValid:!!f.get("deliveryProof"),customerMessage:f.get("message"),
+    evidenceText:f.get("evidenceText")||"",policyWindowDays:+f.get("policyWindowDays")});
 });
 document.querySelectorAll("[data-fixture]").forEach(b=>b.addEventListener("click",()=>run(FIXTURES[+b.dataset.fixture].input)));
 const ledgerStatus=document.getElementById("ledger-status");
@@ -75,3 +77,13 @@ document.getElementById("tamper-demo").addEventListener("click",async()=>{
 });
 renderHistory();
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+document.getElementById("export-ledger").addEventListener("click",async()=>{
+  const {entries,integrity}=await readLedger();
+  if(!integrity.valid){ledgerStatus.textContent="Ledger tidak valid; ekspor dibatalkan.";return;}
+  const blob=new Blob([exportLedger(entries)],{type:"application/json"});
+  const url=URL.createObjectURL(blob), a=document.createElement("a");
+  a.href=url; a.download="refusal-ledger-export.json"; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  ledgerStatus.textContent=`Ledger diekspor: ${entries.length} entri dalam JSON. Simpan sebagai cadangan di luar browser.`;
+});

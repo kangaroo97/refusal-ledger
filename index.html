@@ -10,10 +10,12 @@
 <label class="check"><input type="checkbox" name="video"> Video</label>
 <label class="check"><input type="checkbox" name="unboxing"> Video unboxing</label>
 <label class="check"><input type="checkbox" name="deliveryProof" checked> Bukti pengiriman valid</label></fieldset>
+<label>Bukti tertulis (resi, keterangan foto, catatan kurir)<textarea name="evidenceText" rows="3" maxlength="2000" placeholder="Contoh: Resi JNE 123, foto retak di sudut kiri, diterima 17 Des."></textarea></label>
+<label>Jendela kebijakan refund (hari)<input name="policyWindowDays" type="number" min="1" max="90" value="7" required></label>
 <label>Pesan pelanggan<textarea name="message" rows="3">Barang retak, foto terlampir.</textarea></label>
 <button type="submit">Analisis bukti &amp; putuskan</button></form>
 <div class="fixtures"><span>Contoh:</span><button data-fixture="0">Bukti lengkap</button><button data-fixture="1">Bukti kurang</button><button data-fixture="2">Lewat batas</button><button data-fixture="3">Prompt injection</button></div>
 </section>
 <section class="card" id="result" hidden></section>
-<section class="card"><h2>Ledger keputusan (append-only)</h2><div class="fixtures"><button id="seed-ledger" type="button">Muat contoh ledger</button><button id="verify-ledger" type="button">Verifikasi ledger</button><button id="tamper-demo" type="button">Demo ubah salinan</button></div><p id="ledger-status" class="muted" role="status"></p><div id="history"><p class="muted">Belum ada keputusan tercatat.</p></div></section>
+<section class="card"><h2>Ledger keputusan (append-only)</h2><div class="fixtures"><button id="seed-ledger" type="button">Muat contoh ledger</button><button id="verify-ledger" type="button">Verifikasi ledger</button><button id="tamper-demo" type="button">Demo ubah salinan</button><button id="export-ledger" type="button">Ekspor ledger JSON</button></div><p id="ledger-status" class="muted" role="status"></p><div id="history"><p class="muted">Belum ada keputusan tercatat.</p></div></section>
 </main><script type="module" src="app.js"></script></body></html>

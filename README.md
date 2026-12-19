@@ -10,7 +10,8 @@ Small sellers lose money two ways: approving claims with no evidence, and refusi
 
 ## How it decides
 
-- Deterministic rules, policy-v1: 7-day refund window, required evidence per claim type (damaged, wrong-item, not-received, change-of-mind).
+- Deterministic rules, policy-v1: 7-day refund window by default, editable per case from 1 to 90 days (the chosen window is recorded in the entry and in the policy version label, for example `policy-v1-14d`), required evidence per claim type (damaged, wrong-item, not-received, change-of-mind).
+- Sellers can add written evidence (receipt number, photo description, courier note, up to 2,000 characters). It is shown in the result, included in the receipt hash, and scanned for injection patterns, but it supports rather than replaces required photo evidence.
 - The customer message is data only. Prompt-injection patterns in it are flagged and ignored; they never change the decision. This is covered by tests in both directions (injection on a DECLINE case and on an APPROVE case).
 - Malformed or unsafe case data never approves. It returns REQUEST EVIDENCE for human review.
 - An LLM is never the sole decider. The decision path is plain, testable code (`engine.js`).
@@ -36,7 +37,7 @@ node --version   # v20.x or newer
 npm test
 ```
 
-Expected result: `tests 50`, `pass 50`, `fail 0`. Node's built-in test runner only. Coverage includes the demo fixtures (approve, request evidence, decline, prompt injection), a golden decision suite, prompt-injection defense in both directions, invalid-data handling, canonical hashing, deterministic seed-ledger construction, and hash-chain tamper detection on a mutated copy.
+Expected result: `tests 57`, `pass 57`, `fail 0`. Node's built-in test runner only. Coverage includes the demo fixtures (approve, request evidence, decline, prompt injection), a golden decision suite, prompt-injection defense in both directions, invalid-data handling, canonical hashing, deterministic seed-ledger construction, hash-chain tamper detection on a mutated copy, written-evidence handling, editable policy windows, and ledger JSON export.
 
 ## Demo fixtures and ledger demo
 
@@ -47,6 +48,7 @@ The ledger card also has three safe demo controls:
 - **Muat contoh ledger** loads a deterministic three-entry seed ledger, only when the ledger is empty. It never overwrites existing entries.
 - **Verifikasi ledger** re-checks every entry hash and prev-link and reports pass or the first failure.
 - **Demo ubah salinan** mutates a copy of the first entry in memory and shows verification rejecting it. The stored ledger is not touched.
+- **Ekspor ledger JSON** downloads the verified ledger as JSON with entry count and head hash, so the seller can keep a backup outside the browser. Export is refused if verification fails.
 
 ## Prompt-injection handling
 
@@ -72,10 +74,10 @@ Built during the Fireworks Ultra-fast Buildathon build window (14 to 20 Dec 2026
 What the ledger proves, and what it does not:
 
 - **Tamper-evident, not tamper-proof.** Each entry's SHA-256 hash covers its contents and the previous hash, so editing one old entry without redoing every later hash is detected by verification. But the ledger lives in the seller's own browser localStorage with no signature, server copy, or external anchor. Someone with full control of that device could rewrite the whole chain consistently. The chain protects against quiet single-entry edits and accidental corruption, not against the device owner.
-- **The seller is trusted for inputs.** Evidence is declared by checkbox, not verified from the photo itself. The system checks completeness and consistency of declared evidence, not image authenticity, and it cannot detect a seller who misreports delivery proof or days since delivery.
+- **The seller is trusted for inputs.** Evidence is declared by checkbox plus optional written evidence text, not verified from the photo itself. The system checks completeness and consistency of declared evidence, not image or text authenticity, and it cannot detect a seller who misreports delivery proof or days since delivery.
 - **The customer message is untrusted and powerless.** It cannot change the decision; injection patterns are flagged for transparency only (see the table above).
 - **No identity or non-repudiation.** Entries carry no signature tying them to a person, and timestamps come from the device clock. A receipt hash shows what was recorded in this chain, not who recorded it or exactly when.
-- Single-device, localStorage ledger. There is no sync, account system, backup, or marketplace integration yet. Clearing browser storage deletes the history.
-- Policy-v1 is one fixed policy (7-day window, fixed evidence rules). Real sellers need configurable windows and evidence rules, and policy changes are not versioned per entry beyond the `policyVersion` label.
+- Single-device, localStorage ledger. There is no sync, account system, or marketplace integration yet. JSON export is the manual backup path; clearing browser storage without exporting deletes the history.
+- Policy-v1 evidence rules are fixed, but the refund window is editable per case (1 to 90 days) and recorded per entry in the `policyVersion` label. Fully configurable evidence rules are not supported yet.
 - Confidence values are rule-based labels, not calibrated probabilities. They must not be read as measured accuracy.
 - Hashing requires WebCrypto SHA-256 (secure context: HTTPS or localhost). Without it the app fails closed instead of recording a weak chain.
